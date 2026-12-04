@@ -1,0 +1,2 @@
+orders,identified_customers,gross_revenue,returned_revenue,net_revenue,return_rate_pct,avg_order_value,first_day,last_day
+39511,5852,19338619.0,449893.0,18888726.0,2.33,489.45,2009-12-01,2011-12-09

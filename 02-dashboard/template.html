@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UK Gift Wholesaler — Sales Dashboard</title>
+<style>
+  :root{
+    color-scheme: light;
+    --page:#f9f9f9; --surface-1:#ffffff;
+    --text-primary:#191919; --text-secondary:#666666;
+    --grid:#e7e7e7; --axis:#c2c2c2; --border:rgba(11,11,11,0.10);
+    --series-1:#257de0; --series-2:#f47230; --series-3:#00b894;
+    --good:#006c10; --bad:#dc3c3d;
+    --wash:rgba(25,25,25,0.05);
+  }
+  :root[data-theme="dark"]{
+    color-scheme: dark;
+    --page:#0b0b0b; --surface-1:#191919;
+    --text-primary:#efefef; --text-secondary:#9c9c9c;
+    --grid:#303030; --axis:#474747; --border:rgba(255,255,255,0.10);
+    --series-1:#338ced; --series-2:#e76624; --series-3:#00a888;
+    --good:#53c556; --bad:#eb6263;
+    --wash:rgba(255,255,255,0.07);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--page); color:var(--text-primary);
+    font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+    font-size:14px; line-height:1.45; padding:24px 20px 56px;
+  }
+  .wrap{max-width:1320px; margin:0 auto}
+  header{display:flex; justify-content:space-between; align-items:flex-start; gap:16px; flex-wrap:wrap}
+  h1{font-size:21px; margin:0 0 4px; font-weight:600; letter-spacing:-0.01em}
+  .sub{color:var(--text-secondary); font-size:13px; margin:0}
+  button, select{
+    font:inherit; color:var(--text-primary); background:var(--surface-1);
+    border:1px solid var(--border); border-radius:8px; padding:6px 10px; cursor:pointer;
+  }
+  button:hover, select:hover{background:var(--wash)}
+  .toolbar{
+    display:flex; flex-wrap:wrap; gap:10px 18px; align-items:flex-end;
+    background:var(--surface-1); border:1px solid var(--border); border-radius:12px;
+    padding:12px 16px; margin:18px 0 10px;
+  }
+  .field{display:flex; flex-direction:column; gap:4px}
+  .field label{font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--text-secondary)}
+  .presets{display:flex; gap:6px; flex-wrap:wrap}
+  .presets button[aria-pressed="true"]{border-color:var(--series-1); box-shadow:inset 0 0 0 1px var(--series-1)}
+  .note{color:var(--text-secondary); font-size:12px; margin:0 0 18px}
+  .kpis{display:grid; grid-template-columns:1.5fr 1fr 1fr 1fr 1fr; gap:12px; margin-bottom:12px}
+  .tile{background:var(--surface-1); border:1px solid var(--border); border-radius:12px; padding:14px 16px 13px}
+  .tile .label{font-size:12px; color:var(--text-secondary)}
+  .tile .value{font-size:26px; font-weight:600; letter-spacing:-0.02em; margin-top:2px}
+  .tile.hero .value{font-size:48px; line-height:1.05; margin-top:4px}
+  .tile .delta{font-size:12px; color:var(--text-secondary); margin-top:4px}
+  .tile .delta b{font-weight:600}
+  .up{color:var(--good)} .down{color:var(--bad)}
+  .grid{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; align-items:start}
+  .card{background:var(--surface-1); border:1px solid var(--border); border-radius:12px; padding:14px 16px 10px; min-width:0}
+  .card.wide{grid-column:1 / -1}
+  .card-head{display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-bottom:2px}
+  .card h2{font-size:14px; font-weight:600; margin:0}
+  .card .hint{font-size:12px; color:var(--text-secondary); margin:0 0 8px}
+  .card .empty{font-size:13px; color:var(--text-secondary); margin:10px 0 14px; max-width:46ch}
+  .card button.tbl{font-size:11px; padding:3px 8px; color:var(--text-secondary); flex:none}
+  .legend{display:flex; gap:14px; flex-wrap:wrap; font-size:12px; color:var(--text-secondary); margin:2px 0 6px}
+  .legend span{display:inline-flex; align-items:center; gap:6px}
+  .swatch{width:10px; height:10px; border-radius:2px; display:inline-block}
+  .line-key{width:14px; height:2px; border-radius:1px; display:inline-block}
+  svg{display:block; width:100%; overflow:visible}
+  svg text{font-family:inherit}
+  .tv{display:none; max-height:360px; overflow:auto; margin-top:6px}
+  .card.table-mode .tv{display:block}
+  .card.table-mode .plot{display:none}
+  table{border-collapse:collapse; width:100%; font-size:12px; font-variant-numeric:tabular-nums}
+  th,td{text-align:right; padding:4px 8px; border-bottom:1px solid var(--grid); white-space:nowrap}
+  th:first-child, td:first-child{text-align:left; font-variant-numeric:normal}
+  thead th{color:var(--text-secondary); font-weight:600; position:sticky; top:0; background:var(--surface-1)}
+  #tip{
+    position:fixed; pointer-events:none; opacity:0; transition:opacity .08s;
+    background:var(--surface-1); color:var(--text-primary); border:1px solid var(--border);
+    border-radius:8px; padding:7px 9px; font-size:12px; box-shadow:0 4px 14px rgba(0,0,0,.14);
+    z-index:9; max-width:260px;
+  }
+  #tip .tv1{font-size:14px; font-weight:600; letter-spacing:-0.01em}
+  #tip .tr1{display:flex; align-items:center; gap:6px; margin-top:3px}
+  #tip .nm{color:var(--text-secondary); margin-left:5px}
+  footer{color:var(--text-secondary); font-size:12px; margin-top:22px; border-top:1px solid var(--border); padding-top:12px}
+  @media (max-width:980px){
+    .kpis{grid-template-columns:repeat(2,1fr)}
+    .grid{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div>
+    <h1>UK Gift Wholesaler — Sales Dashboard</h1>
+    <p class="sub">Online Retail II · 1 Dec 2009 – 9 Dec 2011 · 39,511 orders · all values in GBP (£), net of returns where stated</p>
+  </div>
+  <button id="theme" type="button">Dark mode</button>
+</header>
+
+<div class="toolbar" role="group" aria-label="Dashboard filters">
+  <div class="field">
+    <label id="dr-label">Date range</label>
+    <div class="presets" role="group" aria-labelledby="dr-label">
+      <button type="button" data-preset="last3">Last 3 months</button>
+      <button type="button" data-preset="last6">Last 6 months</button>
+      <button type="button" data-preset="last12">Last 12 months</button>
+      <button type="button" data-preset="y2011">2011 (Jan–Nov)</button>
+      <button type="button" data-preset="y2010">2010</button>
+      <button type="button" data-preset="full">All data</button>
+    </div>
+  </div>
+  <div class="field"><label for="from">From month</label><select id="from"></select></div>
+  <div class="field"><label for="to">To month</label><select id="to"></select></div>
+  <div class="field"><label for="country">Country</label><select id="country"></select></div>
+</div>
+<p class="note" id="rangenote"></p>
+
+<div class="kpis" id="kpis"></div>
+
+<div class="grid">
+  <div class="card wide" id="c-trend">
+    <div class="card-head"><h2>Monthly net revenue</h2><button class="tbl" type="button">View as table</button></div>
+    <p class="hint" id="trend-hint">Revenue after returns, by order month.</p>
+    <div class="plot"></div><div class="tv"></div>
+  </div>
+
+  <div class="card" id="c-newret">
+    <div class="card-head"><h2>Revenue by customer type</h2><button class="tbl" type="button">View as table</button></div>
+    <p class="hint">Gross revenue split by whether the buyer first ordered in that month.</p>
+    <div class="plot"></div><div class="tv"></div>
+  </div>
+
+  <div class="card" id="c-prod">
+    <div class="card-head"><h2>Top 10 products by revenue</h2><button class="tbl" type="button">View as table</button></div>
+    <p class="hint">Gross revenue in the selected period.</p>
+    <div class="plot"></div><div class="tv"></div>
+  </div>
+
+  <div class="card" id="c-country">
+    <div class="card-head"><h2>Revenue by country (top 10)</h2><button class="tbl" type="button">View as table</button></div>
+    <p class="hint">Gross revenue in the selected period.</p>
+    <div class="plot"></div><div class="tv"></div>
+  </div>
+
+  <div class="card" id="c-rfm">
+    <div class="card-head"><h2>Revenue by customer segment</h2><button class="tbl" type="button">View as table</button></div>
+    <p class="hint">RFM segments scored on the customer's full lifetime; revenue counted in the selected period.</p>
+    <div class="plot"></div><div class="tv"></div>
+  </div>
+
+  <div class="card wide" id="c-heat">
+    <div class="card-head"><h2>When orders arrive — weekday × hour</h2><button class="tbl" type="button">View as table</button></div>
+    <p class="hint">Number of orders placed. Darker means more orders.</p>
+    <div class="plot"></div><div class="tv"></div>
+  </div>
+</div>
+
+<footer>
+  Built with Python + SQLite from the cleaned tables of Project 1 (<code>data/retail.db</code>). All data and code are
+  inline in this single file — it works offline, with no internet connection and no external libraries.
+  Chart colours, marks and interactions follow a pre-validated, colourblind-safe palette.
+</footer>
+</div>
+<div id="tip" role="status" aria-live="polite"></div>
+
+<script id="payload" type="application/json">__DATA__</script>
+<script>
+"use strict";
+const D = JSON.parse(document.getElementById("payload").textContent);
+const NS = "http://www.w3.org/2000/svg";
+const MONTHS = D.months, NM = MONTHS.length, NG = D.groups.length;
+const PARTIAL = MONTHS[NM - 1];
+
+/* ---------- formatting ---------- */
+const MN = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const mLabel = m => MN[+m.slice(5,7) - 1] + " " + m.slice(0,4);
+const mShort = m => MN[+m.slice(5,7) - 1] + " ’" + m.slice(2,4);
+const xTick = (rows, i) => rows.length <= 12 ? MN[+rows[i].month.slice(5,7) - 1] + (i === 0 || rows[i].month.slice(5,7) === "01" ? " ’" + rows[i].month.slice(2,4) : "") : mShort(rows[i].month);
+const money = v => {
+  const a = Math.abs(v);
+  if (a >= 1e6) return "£" + (v/1e6).toFixed(2) + "M";
+  if (a >= 1e4) return "£" + (v/1e3).toFixed(0) + "K";
+  return "£" + Math.round(v).toLocaleString("en-GB");
+};
+const money0 = v => "£" + Math.round(v).toLocaleString("en-GB");
+const num = v => Math.round(v).toLocaleString("en-GB");
+const pct1 = v => v.toFixed(1) + "%";
+const axisMoney = v => v === 0 ? "0" : (Math.abs(v) >= 1e6 ? (v/1e6).toFixed(1) + "M" : Math.round(v/1e3) + "K");
+
+/** Y-axis ticks: 4 even steps on a round number, all labelled in ONE unit. */
+function ticks(max) {
+  const raw = Math.max(max, 1) / 4;
+  const p = Math.pow(10, Math.floor(Math.log10(raw)));
+  let step = p * 10;
+  for (const s of [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]) if (raw <= s * p) { step = s * p; break; }
+  const top = step * 4;
+  const unit = top >= 1e6 ? 1e6 : 1e3, suf = top >= 1e6 ? "M" : "K";
+  const dec = (step / unit) < 1 ? ((step / unit) < 0.1 ? 2 : 1) : (Number.isInteger(step / unit) ? 0 : 1);
+  const out = [];
+  for (let i = 0; i <= 4; i++) {
+    const v = step * i;
+    out.push({v, label: i === 0 ? "0" : (v / unit).toFixed(dec) + suf});
+  }
+  return {max: top, list: out};
+}
+
+/* ---------- state ---------- */
+const S = { a: NM - 13, b: NM - 2, country: "all", preset: "last12" };
+const kset = () => {
+  if (S.country === "all") return new Set(Array.from({length: NG}, (_, i) => i));
+  if (S.country === "uk") return new Set([0]);
+  if (S.country === "nonuk") return new Set(Array.from({length: NG - 1}, (_, i) => i + 1));
+  return new Set([+S.country]);
+};
+
+/* ---------- aggregation ---------- */
+function cubeAgg(a, b, K) {
+  const o = {sales:0, returns:0, orders:0, newRev:0, retRev:0, anon:0};
+  for (const r of D.cube) {
+    if (r[0] < a || r[0] > b || !K.has(r[1])) continue;
+    o.sales += r[2]; o.returns += r[3]; o.orders += r[4];
+    o.newRev += r[5]; o.retRev += r[6]; o.anon += r[7];
+  }
+  return o;
+}
+function monthlyAgg(a, b, K) {
+  const out = [];
+  for (let m = a; m <= b; m++) out.push({m, month: MONTHS[m], sales:0, returns:0, orders:0, newRev:0, retRev:0, anon:0});
+  for (const r of D.cube) {
+    if (r[0] < a || r[0] > b || !K.has(r[1])) continue;
+    const o = out[r[0] - a];
+    o.sales += r[2]; o.returns += r[3]; o.orders += r[4]; o.newRev += r[5]; o.retRev += r[6]; o.anon += r[7];
+  }
+  return out;
+}
+function activeCustomers(a, b, K) {
+  const C = D.cust, seen = new Set();
+  for (let i = 0; i < C.c.length; i++)
+    if (C.m[i] >= a && C.m[i] <= b && K.has(C.k[i])) seen.add(C.c[i]);
+  return seen;
+}
+function segAgg(a, b, K) {
+  const rev = new Array(D.segments.length).fill(0), cnt = D.segments.map(() => new Set());
+  const C = D.cust;
+  for (let i = 0; i < C.c.length; i++) {
+    if (C.m[i] < a || C.m[i] > b || !K.has(C.k[i])) continue;
+    const s = D.custSeg[C.c[i]];
+    rev[s] += C.r[i]; cnt[s].add(C.c[i]);
+  }
+  return D.segments.map((s, i) => ({name: s[0], customers: cnt[i].size, lifetime: s[1],
+                                    recency: s[2], revenue: rev[i]}));
+}
+function prodAgg(a, b, K) {
+  const P = D.prod, rev = new Map(), un = new Map();
+  for (let i = 0; i < P.p.length; i++) {
+    if (P.m[i] < a || P.m[i] > b || !K.has(P.k[i])) continue;
+    rev.set(P.p[i], (rev.get(P.p[i]) || 0) + P.r[i]);
+    un.set(P.p[i], (un.get(P.p[i]) || 0) + P.u[i]);
+  }
+  return [...rev.entries()].map(([p, r]) => ({code: D.products[p][0], name: D.products[p][1], revenue: r, units: un.get(p)}))
+    .sort((x, y) => y.revenue - x.revenue);
+}
+function countryAgg(a, b, K) {
+  const rev = new Map(), ord = new Map();
+  for (const r of D.countryRows) {
+    const g = D.countries[r[1]][1];
+    if (r[0] < a || r[0] > b || !K.has(g)) continue;
+    rev.set(r[1], (rev.get(r[1]) || 0) + r[2]);
+    ord.set(r[1], (ord.get(r[1]) || 0) + r[3]);
+  }
+  return [...rev.entries()].map(([c, r]) => ({name: D.countries[c][0], revenue: r, orders: ord.get(c)}))
+    .sort((x, y) => y.revenue - x.revenue);
+}
+function heatAgg(a, b, K) {
+  const g = {};
+  for (const r of D.heat) {
+    if (r[0] < a || r[0] > b || !K.has(r[1])) continue;
+    const k = r[2] + "|" + r[3], c = g[k] || (g[k] = {wd: r[2], hr: r[3], orders: 0, rev: 0});
+    c.orders += r[4]; c.rev += r[5];
+  }
+  return g;
+}
+
+/* ---------- tiny SVG helpers ---------- */
+const tip = document.getElementById("tip");
+function el(tag, attrs, parent) {
+  const n = document.createElementNS(NS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(n);
+  return n;
+}
+function txt(parent, x, y, s, o = {}) {
+  const t = el("text", Object.assign({x, y, fill: o.fill || "var(--text-secondary)",
+    "font-size": o.size || 11, "text-anchor": o.anchor || "start",
+    "dominant-baseline": o.baseline || "middle"}, o.weight ? {"font-weight": o.weight} : {}), parent);
+  t.textContent = s;
+  return t;
+}
+function svgRoot(host, w, h) {
+  host.textContent = "";
+  const s = el("svg", {viewBox: `0 0 ${w} ${h}`, height: h, role: "img"}, host);
+  return s;
+}
+/** Rect with rounded corners only on the data end. */
+function barPath(x, y, w, h, r, side) {
+  r = Math.max(0, Math.min(r, w / 2, h / 2));
+  if (h <= 0 || w <= 0) return "";
+  if (side === "top")
+    return `M${x},${y+h}L${x},${y+r}Q${x},${y} ${x+r},${y}L${x+w-r},${y}Q${x+w},${y} ${x+w},${y+r}L${x+w},${y+h}Z`;
+  if (side === "right")
+    return `M${x},${y}L${x+w-r},${y}Q${x+w},${y} ${x+w},${y+r}L${x+w},${y+h-r}Q${x+w},${y+h} ${x+w-r},${y+h}L${x},${y+h}Z`;
+  return `M${x},${y}h${w}v${h}h${-w}Z`;
+}
+function showTip(ev, html) {
+  tip.innerHTML = html;
+  tip.style.opacity = 1;
+  const r = tip.getBoundingClientRect();
+  let x = ev.clientX + 14, y = ev.clientY + 14;
+  if (x + r.width > innerWidth - 8) x = ev.clientX - r.width - 14;
+  if (y + r.height > innerHeight - 8) y = ev.clientY - r.height - 14;
+  tip.style.left = Math.max(8, x) + "px";
+  tip.style.top = Math.max(8, y) + "px";
+}
+const hideTip = () => { tip.style.opacity = 0; };
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+function tipRows(title, rows) {
+  return `<div class="nm">${esc(title)}</div>` + rows.map(r =>
+    `<div class="tr1">${r.color ? `<span class="line-key" style="background:${r.color}"></span>` : ""}` +
+    `<span class="tv1">${esc(r.value)}</span><span class="nm">${esc(r.name)}</span></div>`).join("");
+}
+/** Hover/focus plumbing with a hit target at least as big as the mark. */
+function hover(node, html) {
+  node.addEventListener("pointermove", e => showTip(e, html));
+  node.addEventListener("pointerleave", hideTip);
+  node.setAttribute("tabindex", "0");
+  node.addEventListener("focus", e => {
+    const b = node.getBoundingClientRect();
+    showTip({clientX: b.left + b.width / 2, clientY: b.top + b.height / 2}, html);
+  });
+  node.addEventListener("blur", hideTip);
+}
+function niceMax(v) {
+  if (v <= 0) return 1;
+  const p = Math.pow(10, Math.floor(Math.log10(v)));
+  for (const s of [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]) if (v <= s * p) return s * p;
+  return 10 * p;
+}
+function tableView(host, cols, rows, align) {
+  host.textContent = "";
+  const t = document.createElement("table");
+  const th = document.createElement("thead"), tr = document.createElement("tr");
+  cols.forEach((c, i) => {
+    const e = document.createElement("th"); e.textContent = c;
+    if (rows.length && !/^[£\d.,%\-]+( pts)?$/.test(String(rows[0][i]))) e.style.textAlign = "left";
+    tr.appendChild(e);
+  });
+  th.appendChild(tr); t.appendChild(th);
+  const tb = document.createElement("tbody");
+  rows.forEach(r => {
+    const x = document.createElement("tr");
+    r.forEach(v => {
+      const e = document.createElement("td"); e.textContent = v;
+      if (!/^[£\d.,%\-]+( pts)?$/.test(String(v))) e.style.textAlign = "left";  // text columns read left
+      x.appendChild(e);
+    });
+    tb.appendChild(x);
+  });
+  t.appendChild(tb); host.appendChild(t);
+}
+const ramp = () => document.documentElement.dataset.theme === "dark"
+  ? ["#0e3d7e","#0f4a96","#1757ac","#1b64be","#2370cd","#257de0","#338ced","#519ced","#6aabf1","#84b9f3","#9dc8f7"]
+  : ["#cce3fd","#b6d5f8","#9dc8f7","#84b9f3","#6aabf1","#519ced","#338ced","#257de0","#2370cd","#1b64be","#1757ac"];
+
+/* ---------- KPI row ---------- */
+function renderKPIs(cur, prev, curCust, prevCust, haveprev, prevLabel) {
+  const f = (o, cust) => o ? {
+    net: o.sales - o.returns, orders: o.orders, cust: cust,
+    aov: o.orders ? o.sales / o.orders : 0,
+    rr: o.sales ? 100 * o.returns / o.sales : 0
+  } : null;
+  const c = f(cur, curCust), p = haveprev ? f(prev, prevCust) : null;
+  const tiles = [
+    {k: "net", label: "Net revenue", fmt: money, hero: true, upGood: true},
+    {k: "orders", label: "Orders", fmt: num, upGood: true},
+    {k: "cust", label: "Active customers", fmt: num, upGood: true},
+    {k: "aov", label: "Average order value", fmt: money0, upGood: true},
+    {k: "rr", label: "Return rate", fmt: v => v.toFixed(2) + "%", upGood: false, pp: true}
+  ];
+  const host = document.getElementById("kpis");
+  host.textContent = "";
+  for (const t of tiles) {
+    const d = document.createElement("div");
+    d.className = "tile" + (t.hero ? " hero" : "");
+    const v = c[t.k];
+    let delta = `<div class="delta">no prior period of equal length</div>`;
+    if (p && p[t.k]) {
+      // rates change in percentage points; everything else in % change
+      const ch = t.pp ? v - p[t.k] : 100 * (v - p[t.k]) / Math.abs(p[t.k]);
+      const good = (ch >= 0) === t.upGood;
+      const arrow = ch >= 0 ? "▲" : "▼";
+      const amt = t.pp ? Math.abs(ch).toFixed(2) + " pts" : Math.abs(ch).toFixed(1) + "%";
+      delta = `<div class="delta"><b class="${good ? "up" : "down"}">${arrow} ${amt}</b> vs ${esc(prevLabel)}</div>`;
+    }
+    d.innerHTML = `<div class="label">${t.label}</div><div class="value">${t.fmt(v)}</div>${delta}`;
+    host.appendChild(d);
+  }
+}
+
+/* ---------- 1. monthly net revenue (line) ---------- */
+function renderTrend(card, rows) {
+  const host = card.querySelector(".plot");
+  const W = Math.max(520, host.clientWidth || 900), H = 260;
+  const M = {t: 14, r: 26, b: 34, l: 54};
+  const iw = W - M.l - M.r, ih = H - M.t - M.b;
+  const s = svgRoot(host, W, H);
+  s.setAttribute("aria-label", "Monthly net revenue line chart");
+  const T = ticks(Math.max(...rows.map(r => r.sales - r.returns), 1));
+  const max = T.max;
+  const x = i => rows.length === 1 ? M.l + iw / 2 : M.l + iw * i / (rows.length - 1);
+  const y = v => M.t + ih - ih * v / max;
+  for (const t of T.list) {
+    el("line", {x1: M.l, x2: M.l + iw, y1: y(t.v), y2: y(t.v), stroke: "var(--grid)", "stroke-width": 1}, s);
+    txt(s, M.l - 8, y(t.v), t.label, {anchor: "end"});
+  }
+  el("line", {x1: M.l, x2: M.l + iw, y1: y(0), y2: y(0), stroke: "var(--axis)", "stroke-width": 1}, s);
+  const step = Math.max(1, Math.ceil(rows.length / Math.floor(iw / 60)));
+  rows.forEach((r, i) => {
+    if (i % step === 0)
+      txt(s, x(i), M.t + ih + 16, xTick(rows, i), {anchor: "middle"});
+  });
+  const pts = rows.map((r, i) => [x(i), y(r.sales - r.returns)]);
+  el("path", {d: pts.map((p, i) => (i ? "L" : "M") + p[0] + "," + p[1]).join(""),
+    fill: "none", stroke: "var(--series-1)", "stroke-width": 2, "stroke-linejoin": "round",
+    "stroke-linecap": "round"}, s);
+  // markers: the partial month is drawn open (surface fill) and labelled
+  rows.forEach((r, i) => {
+    const partial = r.month === PARTIAL;
+    if (!partial && rows.length > 14) return;
+    el("circle", {cx: pts[i][0], cy: pts[i][1], r: 4.5,
+      fill: partial ? "var(--surface-1)" : "var(--series-1)",
+      stroke: partial ? "var(--series-1)" : "var(--surface-1)", "stroke-width": 2}, s);
+  });
+  const last = rows[rows.length - 1];
+  if (last.month === PARTIAL)
+    txt(s, pts[pts.length - 1][0] - 9, pts[pts.length - 1][1] + 2, "partial month", {anchor: "end", baseline: "hanging"});
+  // peak gets a direct label
+  let pi = 0; rows.forEach((r, i) => { if (r.sales - r.returns > rows[pi].sales - rows[pi].returns) pi = i; });
+  txt(s, pts[pi][0], pts[pi][1] - 14, money(rows[pi].sales - rows[pi].returns),
+      {anchor: pi > rows.length - 3 ? "end" : "middle", fill: "var(--text-primary)", weight: 600});
+  // crosshair
+  const cross = el("line", {y1: M.t, y2: M.t + ih, stroke: "var(--axis)", "stroke-width": 1, opacity: 0}, s);
+  const dot = el("circle", {r: 5, fill: "var(--series-1)", stroke: "var(--surface-1)", "stroke-width": 2, opacity: 0}, s);
+  const hit = el("rect", {x: M.l - 10, y: M.t, width: iw + 20, height: ih, fill: "transparent"}, s);
+  hit.addEventListener("pointermove", e => {
+    const bb = s.getBoundingClientRect();
+    const px = (e.clientX - bb.left) * (W / bb.width);
+    let i = 0, best = 1e9;
+    pts.forEach((p, j) => { const d = Math.abs(p[0] - px); if (d < best) { best = d; i = j; } });
+    cross.setAttribute("x1", pts[i][0]); cross.setAttribute("x2", pts[i][0]); cross.setAttribute("opacity", 1);
+    dot.setAttribute("cx", pts[i][0]); dot.setAttribute("cy", pts[i][1]); dot.setAttribute("opacity", 1);
+    const r = rows[i];
+    showTip(e, tipRows(mLabel(r.month) + (r.month === PARTIAL ? " (partial month)" : ""), [
+      {name: "net revenue", value: money0(r.sales - r.returns), color: "var(--series-1)"},
+      {name: "gross revenue", value: money0(r.sales)},
+      {name: "returns", value: money0(r.returns)},
+      {name: "orders", value: num(r.orders)}
+    ]));
+  });
+  hit.addEventListener("pointerleave", () => { hideTip(); cross.setAttribute("opacity", 0); dot.setAttribute("opacity", 0); });
+
+  tableView(card.querySelector(".tv"), ["Month", "Net revenue", "Gross revenue", "Returns", "Orders", "AOV"],
+    rows.map(r => [mLabel(r.month) + (r.month === PARTIAL ? " (partial)" : ""), money0(r.sales - r.returns),
+      money0(r.sales), money0(r.returns), num(r.orders), money0(r.orders ? r.sales / r.orders : 0)]));
+}
+
+/* ---------- 2. new vs returning (stacked bars) ---------- */
+function renderNewRet(card, rows) {
+  const host = card.querySelector(".plot");
+  const series = [
+    {k: "retRev", name: "Returning customers", color: "var(--series-1)"},
+    {k: "newRev", name: "New customers", color: "var(--series-2)"},
+    {k: "anon", name: "No customer ID", color: "var(--series-3)"}
+  ];
+  let lg = card.querySelector(".legend");
+  if (!lg) { lg = document.createElement("div"); lg.className = "legend"; host.before(lg); }
+  lg.innerHTML = series.map(s => `<span><i class="swatch" style="background:${s.color}"></i>${s.name}</span>`).join("");
+
+  const W = Math.max(380, host.clientWidth || 600), H = 250;
+  const M = {t: 12, r: 10, b: 34, l: 50};
+  const iw = W - M.l - M.r, ih = H - M.t - M.b;
+  const s = svgRoot(host, W, H);
+  s.setAttribute("aria-label", "Stacked bar chart of revenue by customer type per month");
+  const T = ticks(Math.max(...rows.map(r => r.sales), 1)), max = T.max;
+  const y = v => M.t + ih - ih * v / max;
+  for (const t of T.list) {
+    el("line", {x1: M.l, x2: M.l + iw, y1: y(t.v), y2: y(t.v), stroke: "var(--grid)"}, s);
+    txt(s, M.l - 8, y(t.v), t.label, {anchor: "end"});
+  }
+  el("line", {x1: M.l, x2: M.l + iw, y1: y(0), y2: y(0), stroke: "var(--axis)"}, s);
+  const band = iw / rows.length, bw = Math.min(24, Math.max(2, band - 4));
+  const step = Math.max(1, Math.ceil(rows.length / Math.floor(iw / 52)));
+  rows.forEach((r, i) => {
+    const bx = M.l + band * i + (band - bw) / 2;
+    let acc = 0;
+    const parts = series.map(se => ({se, v: r[se.k]}));
+    parts.forEach((p, pi) => {
+      if (p.v <= 0) return;
+      const y0 = y(acc), y1 = y(acc + p.v);
+      const topMost = parts.slice(pi + 1).every(q => q.v <= 0);
+      const h = Math.max(0, y0 - y1 - (pi === 0 ? 0 : 2));
+      const g = el("path", {d: barPath(bx, y1, bw, h, 4, topMost ? "top" : "square"), fill: p.se.color}, s);
+      hover(g, tipRows(mLabel(r.month), [
+        {name: p.se.name, value: money0(p.v), color: p.se.color},
+        {name: "share of month", value: pct1(100 * p.v / (r.sales || 1))},
+        {name: "month total (gross)", value: money0(r.sales)}
+      ]));
+      acc += p.v;
+    });
+    if (i % step === 0)
+      txt(s, M.l + band * i + band / 2, M.t + ih + 16, xTick(rows, i), {anchor: "middle"});
+  });
+  tableView(card.querySelector(".tv"), ["Month", "Returning", "New", "No customer ID", "Total", "Returning share of identified"],
+    rows.map(r => [mLabel(r.month), money0(r.retRev), money0(r.newRev), money0(r.anon), money0(r.sales),
+      pct1(100 * r.retRev / Math.max(1, r.retRev + r.newRev))]));
+}
+
+/* ---------- generic ranked horizontal bars ---------- */
+function rankedBars(card, items, opt) {
+  const host = card.querySelector(".plot");
+  const W = Math.max(380, host.clientWidth || 600);
+  const labelW = opt.labelW || 150;
+  const rowH = 26, H = Math.max(60, items.length * rowH + 10);
+  const M = {t: 6, r: 62, b: 20, l: labelW};
+  const iw = Math.max(40, W - M.l - M.r);
+  const s = svgRoot(host, W, H);
+  s.setAttribute("aria-label", opt.aria);
+  const max = Math.max(...items.map(i => i.value), 1);
+  const total = opt.total || items.reduce((a, b) => a + b.value, 0);
+  items.forEach((it, i) => {
+    const y = M.t + i * rowH, bh = Math.min(16, rowH - 10);
+    const w = iw * it.value / max;
+    let name = it.label;
+    const maxChars = Math.floor(labelW / 6.3);
+    if (name.length > maxChars) name = name.slice(0, maxChars - 1) + "…";
+    txt(s, M.l - 10, y + rowH / 2, name, {anchor: "end", fill: "var(--text-primary)"});
+    el("path", {d: barPath(M.l, y + (rowH - bh) / 2, Math.max(1, w), bh, 4, "right"),
+      fill: "var(--series-1)"}, s);
+    txt(s, M.l + w + 8, y + rowH / 2, money(it.value), {fill: "var(--text-primary)"});
+    const h = el("rect", {x: M.l - labelW, y: y, width: W, height: rowH, fill: "transparent"}, s);
+    hover(h, tipRows(it.label, [{name: opt.valueName || "revenue", value: money0(it.value), color: "var(--series-1)"}]
+      .concat(it.extra || []).concat([{name: "share of selection", value: pct1(100 * it.value / (total || 1))}])));
+  });
+  el("line", {x1: M.l, x2: M.l, y1: M.t, y2: M.t + items.length * rowH, stroke: "var(--axis)"}, s);
+}
+
+/* ---------- 3/4/5 ---------- */
+function renderProducts(card, a, b, K) {
+  const all = prodAgg(a, b, K), top = all.slice(0, 10);
+  rankedBars(card, top.map(p => ({label: p.name, value: p.revenue,
+    extra: [{name: "units sold", value: num(p.units)}, {name: "stock code", value: p.code}]})),
+    {aria: "Top 10 products by revenue", labelW: 200, total: cubeAgg(a, b, K).sales});
+  tableView(card.querySelector(".tv"), ["#", "Product", "Stock code", "Revenue", "Units", "Share of period"],
+    top.map((p, i) => [i + 1, p.name, p.code, money0(p.revenue), num(p.units),
+      pct1(100 * p.revenue / (cubeAgg(a, b, K).sales || 1))]));
+}
+function renderCountries(card, a, b, K) {
+  const all = countryAgg(a, b, K), total = all.reduce((x, y) => x + y.revenue, 0), top = all.slice(0, 10);
+  if (all.length < 2) {
+    const host = card.querySelector(".plot");
+    host.textContent = "";
+    const p = document.createElement("p");
+    p.className = "empty";
+    p.textContent = all.length
+      ? `Only one country is in scope: ${all[0].name}, ${money0(all[0].revenue)} from ${num(all[0].orders)} orders. `
+        + "Set the country filter to “All countries” or “Non-UK only” to compare countries."
+      : "No orders match the current filters.";
+    host.appendChild(p);
+  } else {
+    rankedBars(card, top.map(c => ({label: c.name, value: c.revenue,
+      extra: [{name: "orders", value: num(c.orders)},
+              {name: "average order value", value: money0(c.revenue / Math.max(1, c.orders))}]})),
+      {aria: "Revenue by country", labelW: 130, total});
+  }
+  tableView(card.querySelector(".tv"), ["Country", "Revenue", "Orders", "AOV", "Share"],
+    all.map(c => [c.name, money0(c.revenue), num(c.orders), money0(c.revenue / Math.max(1, c.orders)),
+      pct1(100 * c.revenue / (total || 1))]));
+}
+function renderRFM(card, a, b, K) {
+  const segs = segAgg(a, b, K), total = segs.reduce((x, y) => x + y.revenue, 0);
+  rankedBars(card, segs.filter(s => s.revenue > 0).sort((x, y) => y.revenue - x.revenue).map(s => ({label: s.name, value: s.revenue,
+    extra: [{name: "customers active in period", value: num(s.customers)},
+            {name: "customers in segment (lifetime)", value: num(s.lifetime)},
+            {name: "avg days since last order", value: num(s.recency)}]})),
+    {aria: "Revenue by RFM customer segment", labelW: 150, total});
+  tableView(card.querySelector(".tv"),
+    ["Segment", "Revenue in period", "Share", "Active customers", "Segment size (lifetime)", "Avg days since last order"],
+    segs.slice().sort((x, y) => y.revenue - x.revenue).map(s => [s.name, money0(s.revenue), pct1(100 * s.revenue / (total || 1)), num(s.customers),
+      num(s.lifetime), num(s.recency)]));
+}
+
+/* ---------- 6. weekday x hour heatmap ---------- */
+const WD = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+function renderHeat(card, a, b, K) {
+  const g = heatAgg(a, b, K);
+  const hrs = []; for (let h = 6; h <= 20; h++) hrs.push(h);
+  const host = card.querySelector(".plot");
+  const W = Math.max(520, host.clientWidth || 900);
+  const M = {t: 22, r: 10, b: 26, l: 48};
+  const cw = (W - M.l - M.r) / hrs.length, ch = 24, H = M.t + 7 * ch + M.b;
+  const s = svgRoot(host, W, H);
+  s.setAttribute("aria-label", "Heatmap of order counts by weekday and hour");
+  const max = Math.max(1, ...Object.values(g).map(c => c.orders));
+  const R = ramp();
+  hrs.forEach((h, i) => { if (h % 2 === 0) txt(s, M.l + cw * (i + 0.5), M.t - 10, h + ":00", {anchor: "middle"}); });
+  WD.forEach((d, r) => {
+    txt(s, M.l - 10, M.t + ch * (r + 0.5), d, {anchor: "end", fill: "var(--text-primary)"});
+    hrs.forEach((h, i) => {
+      const c = g[r + "|" + h];
+      const v = c ? c.orders : 0;
+      const col = v === 0 ? "var(--wash)" : R[Math.min(R.length - 1, Math.round((R.length - 1) * Math.sqrt(v / max)))];
+      const n = el("rect", {x: M.l + cw * i + 1, y: M.t + ch * r + 1, width: Math.max(1, cw - 2),
+        height: ch - 2, rx: 3, fill: col}, s);
+      hover(n, tipRows(d + " " + h + ":00–" + h + ":59", [
+        {name: "orders", value: num(v), color: "var(--series-1)"},
+        {name: "revenue", value: money0(c ? c.rev : 0)},
+        {name: "share of orders", value: pct1(100 * v / Math.max(1, Object.values(g).reduce((x, y) => x + y.orders, 0)))}
+      ]));
+    });
+  });
+  // sequential scale legend
+  const lx = M.l, ly = M.t + 7 * ch + 14;
+  R.forEach((c, i) => el("rect", {x: lx + i * 13, y: ly - 7, width: 12, height: 9, fill: c}, s));
+  txt(s, lx + R.length * 13 + 8, ly - 2, `0 → ${num(max)} orders`);
+  const rows = [];
+  WD.forEach((d, r) => hrs.forEach(h => { const c = g[r + "|" + h]; if (c && c.orders)
+    rows.push([d, h + ":00", num(c.orders), money0(c.rev)]); }));
+  tableView(card.querySelector(".tv"), ["Weekday", "Hour", "Orders", "Revenue"], rows);
+}
+
+/* ---------- orchestration ---------- */
+function rangeLabel(a, b) {
+  return a === b ? mLabel(MONTHS[a]) : mLabel(MONTHS[a]) + " – " + mLabel(MONTHS[b]);
+}
+function render() {
+  const K = kset(), a = S.a, b = S.b, len = b - a + 1;
+  const pa = a - len, pb = a - 1, havePrev = pa >= 0;
+  const cur = cubeAgg(a, b, K);
+  const prev = havePrev ? cubeAgg(pa, pb, K) : null;
+  renderKPIs(cur, prev, activeCustomers(a, b, K).size,
+    havePrev ? activeCustomers(pa, pb, K).size : 0, havePrev,
+    havePrev ? rangeLabel(pa, pb) : "");
+
+  const rows = monthlyAgg(a, b, K);
+  const partialIn = b === NM - 1;
+  document.getElementById("rangenote").textContent =
+    `Showing ${rangeLabel(a, b)} · ${S.country === "all" ? "all countries" :
+      S.country === "uk" ? "United Kingdom" : S.country === "nonuk" ? "all countries except the UK" : D.groups[+S.country]}`
+    + (partialIn ? ` · includes ${mLabel(PARTIAL)}, a partial month (data ends ${D.lastDay}); it is flagged in the trend. The “last N months” presets leave it out.` : "");
+  document.getElementById("trend-hint").textContent = "Revenue after returns, by order month."
+    + (partialIn ? ` ${mLabel(PARTIAL)} is partial (to ${D.lastDay}) and shown as an open point.` : "");
+
+  renderTrend(document.getElementById("c-trend"), rows);
+  renderNewRet(document.getElementById("c-newret"), rows);
+  renderProducts(document.getElementById("c-prod"), a, b, K);
+  renderCountries(document.getElementById("c-country"), a, b, K);
+  renderRFM(document.getElementById("c-rfm"), a, b, K);
+  renderHeat(document.getElementById("c-heat"), a, b, K);
+}
+
+/* ---------- controls ---------- */
+const selFrom = document.getElementById("from"), selTo = document.getElementById("to");
+MONTHS.forEach((m, i) => {
+  for (const sel of [selFrom, selTo]) {
+    const o = document.createElement("option");
+    o.value = i; o.textContent = mLabel(m) + (m === PARTIAL ? " (partial)" : "");
+    sel.appendChild(o);
+  }
+});
+const selC = document.getElementById("country");
+[["all", "All countries"], ["uk", "United Kingdom only"], ["nonuk", "Non-UK only"]]
+  .concat(D.groups.map((g, i) => [String(i), g]))
+  .forEach(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; selC.appendChild(o); });
+
+// "Last N months" = last N COMPLETE months (Dec 2011 is partial, so it is left out).
+const LASTFULL = NM - 2;
+const PRESETS = {
+  last3: () => [LASTFULL - 2, LASTFULL],
+  last6: () => [LASTFULL - 5, LASTFULL],
+  last12: () => [LASTFULL - 11, LASTFULL],
+  y2011: () => [MONTHS.indexOf("2011-01"), MONTHS.indexOf("2011-11")],
+  y2010: () => [MONTHS.indexOf("2010-01"), MONTHS.indexOf("2010-12")],
+  full: () => [0, NM - 1]
+};
+function applyPreset(name) {
+  const [a, b] = PRESETS[name]();
+  S.a = a; S.b = b; S.preset = name;
+  sync(); render();
+}
+function readHash() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get("preset") && PRESETS[h.get("preset")]) { [S.a, S.b] = PRESETS[h.get("preset")](); S.preset = h.get("preset"); }
+  if (h.get("from")) { S.a = Math.max(0, MONTHS.indexOf(h.get("from"))); S.preset = null; }
+  if (h.get("to")) { S.b = Math.max(S.a, MONTHS.indexOf(h.get("to"))); S.preset = null; }
+  if (h.get("country")) S.country = h.get("country");
+  if (h.get("theme")) document.documentElement.dataset.theme = h.get("theme");
+  (h.get("table") || "").split(",").filter(Boolean).forEach(id => {
+    const c = document.getElementById(id); if (c) c.classList.add("table-mode");
+  });
+}
+function writeHash() {
+  const h = new URLSearchParams();
+  if (S.preset) h.set("preset", S.preset); else { h.set("from", MONTHS[S.a]); h.set("to", MONTHS[S.b]); }
+  if (S.country !== "all") h.set("country", S.country);
+  history.replaceState(null, "", "#" + h.toString());
+}
+function sync() {
+  writeHash();
+  selFrom.value = S.a; selTo.value = S.b; selC.value = S.country;
+  document.querySelectorAll("[data-preset]").forEach(btn =>
+    btn.setAttribute("aria-pressed", btn.dataset.preset === S.preset));
+}
+document.querySelectorAll("[data-preset]").forEach(btn =>
+  btn.addEventListener("click", () => applyPreset(btn.dataset.preset)));
+selFrom.addEventListener("change", () => {
+  S.a = Math.min(+selFrom.value, S.b); S.preset = null; sync(); render();
+});
+selTo.addEventListener("change", () => {
+  S.b = Math.max(+selTo.value, S.a); S.preset = null; sync(); render();
+});
+selC.addEventListener("change", () => { S.country = selC.value; sync(); render(); });
+
+document.querySelectorAll(".card .tbl").forEach(btn => {
+  btn.setAttribute("aria-pressed", "false");
+  btn.addEventListener("click", () => {
+    const card = btn.closest(".card"), on = card.classList.toggle("table-mode");
+    btn.setAttribute("aria-pressed", String(on));
+    btn.textContent = on ? "View as chart" : "View as table";
+  });
+});
+const themeBtn = document.getElementById("theme");
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  themeBtn.textContent = t === "dark" ? "Light mode" : "Dark mode";
+  render();
+}
+themeBtn.addEventListener("click", () =>
+  setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
+if (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches) document.documentElement.dataset.theme = "dark";
+readHash();
+document.querySelectorAll(".card.table-mode .tbl").forEach(b => { b.textContent = "View as chart"; b.setAttribute("aria-pressed", "true"); });
+themeBtn.textContent = document.documentElement.dataset.theme === "dark" ? "Light mode" : "Dark mode";
+
+let rt;
+addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(render, 150); });
+sync(); render();
+</script>
+</body>
+</html>

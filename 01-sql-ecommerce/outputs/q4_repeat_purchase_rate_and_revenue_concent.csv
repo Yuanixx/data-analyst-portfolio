@@ -1,0 +1,5 @@
+order_band,customers,pct_of_customers,revenue,pct_of_revenue,avg_lifetime_value
+1 order,1619,27.7,556003.0,3.3,343.0
+2-3 orders,1603,27.4,1340085.0,8.0,836.0
+4-9 orders,1669,28.5,3507143.0,20.9,2101.0
+10+ orders,961,16.4,11360109.0,67.8,11821.0

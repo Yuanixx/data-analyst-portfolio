@@ -1,0 +1,5 @@
+,ROC-AUC,PR-AUC,Brier
+Recency rule,0.706,0.661,
+Logistic regression,0.769,0.714,0.208
+BG/NBD,0.746,0.674,
+Gradient boosting,0.769,0.721,0.21

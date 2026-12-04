@@ -1,0 +1,17 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Data: large, rebuilt by data/download_data.py and build_db.py
+data/raw/
+data/*.db
+
+# Private notes (not for public repo)
+项目说明.md
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/

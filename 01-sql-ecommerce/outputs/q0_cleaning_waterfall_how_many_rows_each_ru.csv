@@ -1,0 +1,16 @@
+step_no,step,lines,revenue
+0.0,raw rows,1067371,
+1.0,exact duplicates removed,34335,
+2.0,non-product codes removed,5699,
+3.0,gift vouchers removed,100,
+4.0,price <= 0 removed,5965,
+4.1,  of which: negative quantity on a normal invoice,3393,
+5.0,quantity <= 0 on normal invoice removed,0,
+6.0,cancellation lines (to returns),17915,
+7.0,sale lines before entry-error check,1003357,
+8.0,order-entry error pairs removed,15,305242.0
+9.0,final sales lines,1003342,19338619.0
+10.0,final returns lines,17900,449893.0
+11.0,raw rows with no customer ID,243007,
+12.0,final sales lines with no customer ID,226761,2575279.0
+13.0,final sales lines with customer ID,776581,16763340.0
